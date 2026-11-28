@@ -10,6 +10,12 @@ body:
         真实报价与客户专属试点另行处理。This form is for the **evaluation build**
         only — it is **not a quotation** and involves **no customer data**.
 
+        **需要 GitHub 账号 / GitHub account required.** 本表单在 GitHub 上提交；未登录会先跳到 GitHub 登录页。
+        没有 GitHub 账号也可以直接发邮件到 **huishanzhao@126.com**（主题 `ZNK 评估试用申请`），
+        正文写公司、件型、日均件数、联系方式、试用方式；**48 小时内回复**。
+        No GitHub account? Email the same five fields to **huishanzhao@126.com** (subject
+        `ZNK 评估试用申请`); we reply **within 48 hours** (business days, UTC+8).
+
   - type: input
     id: company
     attributes:

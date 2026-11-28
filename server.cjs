@@ -83,7 +83,92 @@ function envInt(name, fallback, min, max) {
   return Math.min(max, Math.max(min, parsed));
 }
 
-const CLI_PATH = envString('ZNK2_CLI') || 'znk2_cli.exe';
+const IS_WIN = process.platform === 'win32';
+const CLI_BIN = IS_WIN ? 'znk2_cli.exe' : 'znk2_cli';
+const CLI_ENV = envString('ZNK2_CLI');
+
+function expandHome(p) {
+  if (!p) return p;
+  if (p === '~') return os.homedir();
+  if (p.startsWith('~/') || p.startsWith('~\\')) return path.join(os.homedir(), p.slice(2));
+  return p;
+}
+function isFile(p) {
+  try { return fs.statSync(p).isFile(); } catch { return false; }
+}
+function isDir(p) {
+  try { return fs.statSync(p).isDirectory(); } catch { return false; }
+}
+function findOnPath(name) {
+  const dirs = String(process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  const exts = IS_WIN ? (path.extname(name) ? [''] : ['.exe', '.cmd', '.bat', '']) : [''];
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const cand = path.join(dir, name + ext);
+      if (isFile(cand)) return cand;
+    }
+  }
+  return '';
+}
+
+// T-1160 P0-5: resolve the CLI to an absolute path with explicit, actionable
+// diagnostics. On Windows a bare "npx"/".cmd" is not directly spawnable; a
+// missing CLI must not surface as a bare CLI_NOT_FOUND with no next step.
+function resolveCliPath(configured) {
+  const tried = [];
+  if (configured) {
+    let cand = expandHome(configured.trim());
+    if (!path.isAbsolute(cand) && (cand.includes('/') || cand.includes('\\'))) cand = path.resolve(cand);
+    if (isDir(cand)) cand = path.join(cand, CLI_BIN);
+    tried.push(cand);
+    if (isFile(cand)) {
+      if (IS_WIN && /\.(cmd|bat)$/i.test(cand)) {
+        return { path: '', source: 'ZNK2_CLI', tried, configured, detail: 'Windows cannot spawn a .cmd/.bat directly (EINVAL); point ZNK2_CLI at znk2_cli.exe' };
+      }
+      return { path: cand, source: 'ZNK2_CLI', tried, configured };
+    }
+    if (!cand.includes(path.sep) && !cand.includes('/') && !cand.includes('\\')) {
+      const found = findOnPath(cand);
+      if (found) return { path: found, source: 'ZNK2_CLI+PATH', tried: tried.concat(cand), configured };
+    }
+    return { path: '', source: 'ZNK2_CLI', tried, configured, detail: 'ZNK2_CLI is set but the file does not exist' };
+  }
+  const guesses = [
+    path.join(process.cwd(), CLI_BIN),
+    path.join(__dirname, CLI_BIN),
+    path.join(__dirname, 'znk', CLI_BIN),
+    path.join(__dirname, '..', 'znk', CLI_BIN),
+  ];
+  for (const guess of guesses) {
+    tried.push(guess);
+    if (isFile(guess)) return { path: guess, source: 'auto', tried, configured: '' };
+  }
+  const found = findOnPath(CLI_BIN);
+  tried.push(CLI_BIN + ' (PATH)');
+  if (found) return { path: found, source: 'PATH', tried, configured: '' };
+  return { path: '', source: 'missing', tried, configured: '', detail: 'not found in ZNK2_CLI, cwd, package dir, or PATH' };
+}
+
+const CLI_INFO = resolveCliPath(CLI_ENV);
+const CLI_PATH = CLI_INFO.path || CLI_ENV || CLI_BIN;
+
+function cliNotFoundEnvelope(detail) {
+  const tried = [...new Set(CLI_INFO.tried)];
+  const msg = IS_WIN
+    ? `Set ZNK2_CLI to the absolute path of znk2_cli.exe (example: C:\\ZNK\\2.40\\znk2_cli.exe). If your MCP client launches this server with "command":"npx", it hits the Windows .cmd shim: use {"command":"cmd","args":["/c","npx","-y","znk-mcp@${SERVER_VERSION}"]} instead, or install globally and use {"command":"<absolute node.exe>","args":["<global npm root>\\znk-mcp\\server.cjs"]}. See README §1.1.`
+    : `Set ZNK2_CLI to the absolute path of znk2_cli (example: /opt/znk/2.40/znk2_cli) and run chmod +x on it. See README §1.1.`;
+  return errorEnvelope(
+    'CLI_NOT_FOUND',
+    `ZNK2 CLI not found${detail ? ` (${detail})` : ''}. Tried: ${tried.join(' | ')}. ${msg}`,
+    {
+      cli: CLI_INFO.path || CLI_ENV || CLI_BIN,
+      configured: CLI_ENV || null,
+      platform: process.platform,
+      tried,
+      docs: 'README §1.1 Windows/macOS/Linux install',
+    },
+  );
+}
 const TIMEOUT_MS = envInt('ZNK2_TIMEOUT_MS', 60_000, 1, 60_000);
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024; // znk2-cli max_request_bytes mirror
 const MAX_DIAGNOSTIC_BYTES = 16 * 1024;
@@ -358,6 +443,10 @@ function runCli(request, options) {
   const opts = options || {};
   const timeoutMs = opts.timeoutMs === undefined ? TIMEOUT_MS : opts.timeoutMs;
   return new Promise((resolve) => {
+    if (!CLI_INFO.path) {
+      resolve(cliNotFoundEnvelope(CLI_INFO.detail));
+      return;
+    }
     let settled = false;
     let timer = null;
     let hardTimer = null;
@@ -387,17 +476,13 @@ function runCli(request, options) {
     };
 
     try {
-      child = spawn(CLI_PATH, ['--json', '-'], {
+      child = spawn(CLI_INFO.path, ['--json', '-'], {
         env: process.env,
         windowsHide: true,
         stdio: ['pipe', 'pipe', 'pipe'],
       });
     } catch (error) {
-      finish(
-        errorEnvelope('CLI_NOT_FOUND', `cannot spawn znk2_cli: ${error && error.message ? error.message : String(error)}`, {
-          cli: CLI_PATH,
-        }),
-      );
+      finish(cliNotFoundEnvelope(error && error.message ? error.message : String(error)));
       return;
     }
 
@@ -440,11 +525,7 @@ function runCli(request, options) {
     });
 
     child.on('error', (error) => {
-      finish(
-        errorEnvelope('CLI_NOT_FOUND', `cannot spawn znk2_cli: ${error && error.message ? error.message : String(error)}`, {
-          cli: CLI_PATH,
-        }),
-      );
+      finish(cliNotFoundEnvelope(error && error.message ? error.message : String(error)));
     });
 
     child.on('close', (code, signal) => {
@@ -1276,7 +1357,7 @@ function main() {
 
   process.stderr.write(
     `[znk-mcp] ${SERVER_NAME} v${SERVER_VERSION} ready; ${
-      DEMO_MODE ? `mode=demo (ZNK_DEMO=1, samples ${DEMO_KEYS.join('/')}, no license used)` : `cli=${CLI_PATH}`
+      DEMO_MODE ? `mode=demo (ZNK_DEMO=1, samples ${DEMO_KEYS.join('/')}, no license used)` : `cli=${CLI_INFO.path || '(missing: set ZNK2_CLI)'}`
     }; timeout_ms=${TIMEOUT_MS}; protocol=${LATEST_PROTOCOL_VERSION}\n`,
   );
   if (DEMO_MODE) {
@@ -1284,11 +1365,13 @@ function main() {
       '[znk-mcp] demo mode: znk_capabilities / znk_adjudicate / znk_adjudicate_rules replay 3 recorded samples; ' +
         'all other tools return DEMO_MODE. Unset ZNK_DEMO and set ZNK2_CLI + ZNK2_LICENSE_FILE for the full tool set.\n',
     );
+  } else if (!CLI_INFO.path) {
+    process.stderr.write('[znk-mcp] error: ' + cliNotFoundEnvelope(CLI_INFO.detail).error.message + '\n');
   } else if (!envString('ZNK2_LICENSE_FILE')) {
     process.stderr.write(
       '[znk-mcp] warning: ZNK2_LICENSE_FILE is not set; geometry tools will return znk2_cli error 1004. ' +
         'Set it in the MCP client env; no license is embedded in this server. For a license-free look at the ' +
-        'three verdicts, run with ZNK_DEMO=1 instead (npx -y znk-mcp@0.1.3).\n',
+        `three verdicts, run with ZNK_DEMO=1 instead (npx -y znk-mcp@${SERVER_VERSION}).\n`,
     );
   }
   if (envString('ZNK2_REVOKE_LIST')) {

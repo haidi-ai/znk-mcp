@@ -15,7 +15,7 @@ on faith.
   license (§3); the kernel is proprietary and is not bundled here.
 - Runtime: Node.js >= 18 (validated with Node v24.19.0) · **no dependencies**
 - Transport: newline-delimited JSON-RPC 2.0 on stdin/stdout · **no network socket**
-- Tools: **10** · npm latest: **`znk-mcp@0.1.4`** · repo source: **`0.1.5`**
+- Tools: **10** · npm latest: **`znk-mcp@0.1.6`** · repo source: **`0.1.6`**
 - Repo: <https://github.com/haidi-ai/znk-mcp> · npm: <https://www.npmjs.com/package/znk-mcp>
 
 > This is a tool layer, not an official DeepSeek plugin, not a DSH/Cordis
@@ -27,38 +27,109 @@ on faith.
 
 ## 1. Install
 
-Requirement: Node.js >= 18.
+Requirement: Node.js >= 18. The server itself has **zero** npm dependencies.
+
+### 1.1 Windows / macOS / Linux — get the first `znk_capabilities` call working
+
+Two things must be true before the first tool call:
+
+1. the MCP client can **start** this server (`node` + absolute `server.cjs`, recommended), and
+2. the server can find the **ZNK2 CLI** (`ZNK2_CLI` absolute path, or the binary on `PATH`).
+
+> **Windows trap (T-1160):** do **not** put `"command": "npx"` in an MCP client config.
+> On Windows `npx` is a `.cmd` shim; clients that spawn without a shell get
+> `ENOENT`/`EINVAL` and the server never starts. If it does start without
+> `ZNK2_CLI`, the first `znk_capabilities` call returns `CLI_NOT_FOUND`.
+> Use the `node` config below, or `cmd /c npx`.
+
+**Step 1 — print the exact config for this machine**
 
 ```bash
-# demo mode: no license, no kernel binary — 3 recorded samples
-ZNK_DEMO=1 npx -y znk-mcp@0.1.4
-
-# full mode: point at a ZNKernel-II distribution and your license
-npx -y znk-mcp@0.1.4
+npm i -g znk-mcp@0.1.6
+node "$(npm root -g)/znk-mcp/scripts/print-mcp-config.cjs"
 ```
 
-Use the explicit version (`@0.1.4`) until `0.1.4` is the `latest` tag you are
-reading. `npx -y znk-mcp` installs the newest published version; **demo mode
-requires `znk-mcp >= 0.1.3`** (the release that introduced `ZNK_DEMO=1`).
+Windows PowerShell:
 
-MCP client entry (Claude Desktop, Cursor, DSH MCP settings, custom clients):
+```powershell
+npm i -g znk-mcp@0.1.6
+node "$(npm root -g)\znk-mcp\scripts\print-mcp-config.cjs"
+```
+
+The script prints `node`, the absolute `server.cjs`, the CLI it found (if any),
+and a ready-to-paste `mcpServers` JSON.
+
+**Step 2 — paste the printed JSON into the client.** Recommended shape (Windows example):
 
 ```json
 {
   "mcpServers": {
     "znk": {
-      "command": "npx",
-      "args": ["-y", "znk-mcp@0.1.4"],
+      "command": "C:\\Program Files\\nodejs\\node.exe",
+      "args": ["C:\\Users\\<you>\\AppData\\Roaming\\npm\\node_modules\\znk-mcp\\server.cjs"],
       "env": {
-        "ZNK2_CLI": "C:\\path\\to\\znk2_cli.exe",
-        "ZNK2_LICENSE_FILE": "C:\\path\\to\\znk2.lic"
+        "ZNK2_CLI": "C:\\ZNK\\2.40\\znk2_cli.exe",
+        "ZNK2_LICENSE_FILE": "C:\\ZNK\\customer.lic"
       }
     }
   }
 }
 ```
 
-macOS/Linux: same shape with the `znk2_cli` path and forward slashes.
+Windows `npx` fallback (only if you cannot use the `node` form):
+
+```json
+{
+  "mcpServers": {
+    "znk": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "znk-mcp@0.1.6"],
+      "env": { "ZNK2_CLI": "C:\\ZNK\\2.40\\znk2_cli.exe", "ZNK2_LICENSE_FILE": "C:\\ZNK\\customer.lic" }
+    }
+  }
+}
+```
+
+macOS / Linux: `npx` is directly executable, but `node` + absolute `server.cjs`
+is still the most deterministic:
+
+```json
+{
+  "mcpServers": {
+    "znk": {
+      "command": "node",
+      "args": ["/usr/local/lib/node_modules/znk-mcp/server.cjs"],
+      "env": {
+        "ZNK2_CLI": "/opt/znk/2.40/znk2_cli",
+        "ZNK2_LICENSE_FILE": "/opt/znk/customer.lic"
+      }
+    }
+  }
+}
+```
+
+| Platform | CLI binary name | CLI install hint | Env fallback |
+|---|---|---|---|
+| Windows | `znk2_cli.exe` | unzip the ZNKernel-II distribution; point `ZNK2_CLI` at the `.exe` | `setx ZNK2_CLI "C:\ZNK\2.40\znk2_cli.exe"` |
+| macOS | `znk2_cli` | `chmod +x` the binary; point `ZNK2_CLI` at it | `export ZNK2_CLI=/opt/znk/2.40/znk2_cli` |
+| Linux | `znk2_cli` | `chmod +x`; install `libznkernel2.so` next to it or set `LD_LIBRARY_PATH` | `export ZNK2_CLI=/opt/znk/2.40/znk2_cli` |
+
+`ZNK2_CLI` is resolved in this order: the configured value (absolute, or a bare
+name searched on `PATH`) → `<cwd>/znk2_cli[.exe]` → the package directory →
+`<package>/znk/` → `PATH`. The resolved path and every path tried are included
+in the `CLI_NOT_FOUND` error, together with the platform-specific fix.
+
+```bash
+# demo mode: no license, no kernel binary — 3 recorded samples
+ZNK_DEMO=1 npx -y znk-mcp@0.1.6
+
+# full mode: point at a ZNKernel-II distribution and your license
+npx -y znk-mcp@0.1.6
+```
+
+Use the explicit version (`@0.1.6`) until `0.1.6` is the `latest` tag you are
+reading. `npx -y znk-mcp` installs the newest published version; **demo mode
+requires `znk-mcp >= 0.1.3`** (the release that introduced `ZNK_DEMO=1`).
 
 ---
 
@@ -84,7 +155,7 @@ Pipe two JSON-RPC lines into the server to see it (bash / macOS / Linux):
 printf '%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"znk_adjudicate","arguments":{"sample":"C05"}}}' \
-  | ZNK_DEMO=1 npx -y znk-mcp@0.1.4
+  | ZNK_DEMO=1 npx -y znk-mcp@0.1.6
 ```
 
 PowerShell:
@@ -95,7 +166,7 @@ $req = @(
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"pwsh","version":"0"}}}'
   '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"znk_adjudicate","arguments":{"sample":"C01"}}}'
 ) -join "`n"
-$req | npx -y znk-mcp@0.1.4
+$req | npx -y znk-mcp@0.1.6
 ```
 
 Demo-mode surface:
@@ -119,7 +190,7 @@ environment it inherited to each `znk2_cli` subprocess.
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
-| `ZNK2_CLI` | yes (unless `znk2_cli` is on `PATH`) | Absolute path to `znk2_cli.exe` / `znk2_cli`. |
+| `ZNK2_CLI` | yes (unless `znk2_cli` is on `PATH`) | Absolute path to `znk2_cli.exe` / `znk2_cli`. On Windows it must be the `.exe`, not a `.cmd`/`.bat` wrapper. Auto-discovery also checks cwd, the package dir and `<package>/znk/`. |
 | `ZNK2_LICENSE_FILE` | yes for kernel operations | Absolute path to the customer `.lic` file. Missing -> CLI error `1004`. |
 | `ZNK2_REVOKE_LIST` | recommended / policy-dependent | Absolute path to the signed revocation list. Missing while revocation checking is required fails closed. |
 | `ZNK2_TIMEOUT_MS` | no | Per-tool timeout in ms, clamped to `1..60000`; default `60000`. |
@@ -300,7 +371,7 @@ Server-side synthetic codes:
 | `INVALID_ARGUMENT` | arguments rejected before calling the CLI |
 | `PATH_NOT_ALLOWED` | path outside `ZNK2_ALLOWED_ROOTS` |
 | `TIMEOUT` | `znk2_cli` exceeded `ZNK2_TIMEOUT_MS` and was killed |
-| `CLI_NOT_FOUND` | `ZNK2_CLI` cannot be spawned |
+| `CLI_NOT_FOUND` | `ZNK2_CLI` cannot be spawned; the error lists every path tried, the platform, and the exact fix (absolute `.exe` on Windows; `chmod +x` on macOS/Linux) |
 | `CLI_NO_OUTPUT` | CLI exited without stdout |
 | `CLI_BAD_JSON` | CLI stdout was not JSON |
 | `CLI_STDIN_ERROR` | request could not be written to the CLI |
@@ -441,23 +512,28 @@ Demo mode is free and needs no license: it replays recorded sample verdicts and
 ships no kernel code. Commercial or production use of the geometry tools
 requires a ZNKernel-II license.
 
-**Release status (2026-11-28):** `znk-mcp@0.1.4` is **published on npm**
-(`latest`) — it corrects the stale self-test pass-count promise, makes the
-self-test read the rule count from the kernel registry instead of hardcoding
-it (**20 rules** on 2.29.1; the older 2.28.1 kernel exposes 10) and expands the
-`znk_adjudicate` rule enum to the 20 ids of the 2.29.1 registry. The tool
-surface is otherwise unchanged from `0.1.3`; install with
-`npx -y znk-mcp@0.1.4`. The repository source version is `0.1.5` (the `0.1.5`
-npm publish is tracked as a separate release task). Public GitHub repository:
-<https://github.com/haidi-ai/znk-mcp>. The npm `files` whitelist is
-`server.cjs`, `README.md`, `LICENSE`, `demo/`, `examples/`, `test/`,
-`package.json`; the tarball contains no `dist/`, no `*.lic` file and no env
-files.
+**Release status (2026-11-29):** `znk-mcp@0.1.6` is the T-1160 fix release. It
+makes the first `znk_capabilities` call actionable when the ZNK2 CLI is missing
+(absolute-path resolution + per-platform fix in the error), documents the
+Windows `npx` `.cmd` trap, adds `scripts/print-mcp-config.cjs`, and states the
+trial route's GitHub-account requirement plus the email fallback. The tool
+surface is unchanged from `0.1.5`.
 
 **Evaluation build / 评测版.** This is an evaluation build for trial and
 evaluation only: it is **not a quotation or a commercial offer** (非报价) and
 contains **no customer data** (不含客户数据). Real quotes and customer-specific
-trials are handled separately. To request a trial, open a **Trial request**
-issue — the form lives in
-[`.github/ISSUE_TEMPLATE/trial-request.yml`](.github/ISSUE_TEMPLATE/trial-request.yml)
-and asks for company, part type, parts per day, contact and trial mode.
+trials are handled separately.
+
+- **GitHub route (requires a GitHub account).** Open a **Trial request** issue:
+  <https://github.com/haidi-ai/znk-mcp/issues/new?template=trial-request.yml>.
+  The form asks for company, part type, parts per day, contact and trial mode.
+  If you are not signed in to GitHub, GitHub shows its login wall first.
+- **No GitHub account? Email is the fallback.** Send the same five fields to
+  **huishanzhao@126.com** with subject `ZNK 评估试用申请`. We reply **within 48
+  hours** (business days, UTC+8). Do not post license keys, customer drawings or
+  personal data in either channel.
+
+Public GitHub repository: <https://github.com/haidi-ai/znk-mcp>. The npm `files`
+whitelist is `server.cjs`, `README.md`, `LICENSE`, `demo/`, `examples/`,
+`test/`, `scripts/`, `package.json`; the tarball contains no `dist/`, no `*.lic`
+file and no env files.

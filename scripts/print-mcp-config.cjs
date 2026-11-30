@@ -56,26 +56,33 @@ function findCli() {
 const server = path.resolve(__dirname, '..', 'server.cjs');
 const node = process.execPath;
 const cli = findCli();
+const ready = Boolean(cli);
 const env = {
   ZNK2_CLI: cli || '<absolute path to ' + CLI_BIN + '>',
   ZNK2_LICENSE_FILE: '<absolute path to customer.lic>',
   ZNK2_REVOKE_LIST: '<optional: absolute path to REVOKE-1.txt>',
 };
-const recommended = { mcpServers: { znk: { command: node, args: [server], env } } };
+const config = { mcpServers: { znk: { command: node, args: [server], env } } };
 const out = {
   platform: process.platform,
   node,
   server,
+  ready,
   cli_found: cli || null,
   note: IS_WIN
     ? 'Windows: do NOT put "command":"npx" in the MCP client config; npx is a .cmd shim and fails with ENOENT/EINVAL. Use the config below (node + absolute server.cjs), or the cmd /c fallback.'
     : 'macOS/Linux: npx is executable directly; the config below avoids npx and pins the absolute paths.',
-  recommended,
 };
+if (ready) {
+  out.recommended = config;
+} else {
+  // Not ready: keep the shape, but do not call placeholders "recommended".
+  out.template = config;
+  out.missing_cli = 'ZNK2 CLI not found. The kernel binary is not in this package; request the distribution + a trial license at https://github.com/haidi-ai/znk-mcp/issues/new?template=trial-request.yml (or email huishanzhao@126.com, subject "ZNK 评估试用申请"), then set ZNK2_CLI to the absolute path of ' + CLI_BIN + '.';
+  out.next = 'Get the CLI + trial license (link above), or run the recorded demo with no CLI: ZNK_DEMO=1 npx -y znk-mcp@0.1.6';
+}
 if (IS_WIN) {
   out.windows_cmd_c_fallback = { mcpServers: { znk: { command: 'cmd', args: ['/c', 'npx', '-y', 'znk-mcp@0.1.6'], env } } };
 }
-if (!cli) {
-  out.missing_cli = 'ZNK2 CLI not found. Download the ZNKernel-II distribution and set ZNK2_CLI to the absolute path of ' + CLI_BIN + '.';
-}
+process.exitCode = ready ? 0 : 2;
 process.stdout.write(JSON.stringify(out, null, 2) + '\n');

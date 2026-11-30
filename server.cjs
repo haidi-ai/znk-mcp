@@ -152,11 +152,20 @@ function resolveCliPath(configured) {
 const CLI_INFO = resolveCliPath(CLI_ENV);
 const CLI_PATH = CLI_INFO.path || CLI_ENV || CLI_BIN;
 
+const TRIAL_URL = 'https://github.com/haidi-ai/znk-mcp/issues/new?template=trial-request.yml';
+const TRIAL_EMAIL = 'huishanzhao@126.com';
+const README_INSTALL_URL = 'https://github.com/haidi-ai/znk-mcp#1-install';
+const README_TRIAL_URL = 'https://github.com/haidi-ai/znk-mcp#13-license-and-publication-status';
+
 function cliNotFoundEnvelope(detail) {
   const tried = [...new Set(CLI_INFO.tried)];
+  const acquire =
+    `The ZNKernel-II CLI is not in this repository: request the distribution and a trial license at ${TRIAL_URL} ` +
+    `(or email ${TRIAL_EMAIL}, subject "ZNK 评估试用申请"); README §13: ${README_TRIAL_URL}. ` +
+    `No CLI? ZNK_DEMO=1 replays 3 recorded samples without one: ZNK_DEMO=1 npx -y znk-mcp@${SERVER_VERSION}.`;
   const msg = IS_WIN
-    ? `Set ZNK2_CLI to the absolute path of znk2_cli.exe (example: C:\\ZNK\\2.40\\znk2_cli.exe). If your MCP client launches this server with "command":"npx", it hits the Windows .cmd shim: use {"command":"cmd","args":["/c","npx","-y","znk-mcp@${SERVER_VERSION}"]} instead, or install globally and use {"command":"<absolute node.exe>","args":["<global npm root>\\znk-mcp\\server.cjs"]}. See README §1.1.`
-    : `Set ZNK2_CLI to the absolute path of znk2_cli (example: /opt/znk/2.40/znk2_cli) and run chmod +x on it. See README §1.1.`;
+    ? `Set ZNK2_CLI to the absolute path of znk2_cli.exe (example: C:\\ZNK\\2.40\\znk2_cli.exe). If your MCP client launches this server with "command":"npx", it hits the Windows .cmd shim: use {"command":"cmd","args":["/c","npx","-y","znk-mcp@${SERVER_VERSION}"]} instead, or install globally and use {"command":"<absolute node.exe>","args":["<global npm root>\\znk-mcp\\server.cjs"]}. See README §1.1: ${README_INSTALL_URL}. ${acquire}`
+    : `Set ZNK2_CLI to the absolute path of znk2_cli (example: /opt/znk/2.40/znk2_cli) and run chmod +x on it. See README §1.1: ${README_INSTALL_URL}. ${acquire}`;
   return errorEnvelope(
     'CLI_NOT_FOUND',
     `ZNK2 CLI not found${detail ? ` (${detail})` : ''}. Tried: ${tried.join(' | ')}. ${msg}`,
@@ -165,9 +174,41 @@ function cliNotFoundEnvelope(detail) {
       configured: CLI_ENV || null,
       platform: process.platform,
       tried,
-      docs: 'README §1.1 Windows/macOS/Linux install',
+      docs: `README §1.1 install: ${README_INSTALL_URL}`,
+      trial: TRIAL_URL,
+      trial_email: TRIAL_EMAIL,
     },
   );
+}
+
+// T-1260: the CLI's 1004 text is accurate but repeats the env-var advice and
+// gives no next step. Keep the cause, drop the duplicated hint, add one next
+// step per status. This only rewrites an error envelope; it does not touch
+// geometry, verdicts or the license check itself.
+function licenseNextStep(status) {
+  if (status === 'missing') {
+    return `put your .lic path in ZNK2_LICENSE_FILE; no license yet? run ZNK_DEMO=1 for 3 recorded samples, or request a trial at ${TRIAL_URL} (or email ${TRIAL_EMAIL}, subject "ZNK 评估试用申请")`;
+  }
+  if (status === 'expired') {
+    return `renew the license with the issuer, or request a trial at ${TRIAL_URL} (or email ${TRIAL_EMAIL})`;
+  }
+  return `use the original issued .lic unchanged and check the machine fingerprint; for a re-issue or trial use ${TRIAL_URL} (or email ${TRIAL_EMAIL})`;
+}
+
+function normalizeLicenseEnvelope(envelope) {
+  if (!isObject(envelope) || envelope.ok !== false || !isObject(envelope.error)) return envelope;
+  if (Number(envelope.error.code) !== 1004) return envelope;
+  const raw = String(envelope.error.message || '');
+  const match = raw.match(/status\s*=\s*([a-z][a-z-]*)/i);
+  const status = match ? match[1].toLowerCase() : 'invalid';
+  const cause = raw.split(/:\s*set ZNK2_LICENSE_FILE/i)[0].replace(/[;.]+$/, '') || 'license required';
+  const next = licenseNextStep(status);
+  envelope.error.message = `${cause}. Next: ${next}.`;
+  envelope.error.license_status = status;
+  envelope.error.next = next;
+  envelope.error.trial = TRIAL_URL;
+  envelope.error.trial_email = TRIAL_EMAIL;
+  return envelope;
 }
 const TIMEOUT_MS = envInt('ZNK2_TIMEOUT_MS', 60_000, 1, 60_000);
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024; // znk2-cli max_request_bytes mirror
@@ -554,7 +595,7 @@ function runCli(request, options) {
         finish(decoded.failure);
         return;
       }
-      finish(decoded.parsed);
+      finish(normalizeLicenseEnvelope(decoded.parsed));
     });
 
     try {

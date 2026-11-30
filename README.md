@@ -25,6 +25,33 @@ on faith.
 
 ---
 
+## 30 秒试用（不需要内核 CLI）
+
+**Demo mode / 演示模式** — no kernel binary and no license. It replays three
+recorded, self-built samples (C01 / C05 / C06); it does not compute on your
+geometry, does not load the kernel and does not read a `.lic` file.
+
+Windows PowerShell — copy these two commands:
+
+```powershell
+$env:ZNK_DEMO = '1'
+'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"pwsh","version":"0"}}}',
+'{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"znk_capabilities","arguments":{}}}' | npx -y znk-mcp@0.1.6
+```
+
+macOS / Linux:
+
+```bash
+export ZNK_DEMO=1
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"sh","version":"0"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"znk_capabilities","arguments":{}}}' | npx -y znk-mcp@0.1.6
+```
+
+Look for `"ok": true` and `"mode": "demo"` in the second response. To replay a
+verdict sample: `znk_adjudicate {"sample":"C01"}`. Full geometry needs the
+ZNKernel-II CLI and a customer license — see §3 and §13.
+
+---
+
 ## 1. Install
 
 Requirement: Node.js >= 18. The server itself has **zero** npm dependencies.

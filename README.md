@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <img src="https://raw.githubusercontent.com/haidi-ai/znk-mcp/main/brand/logo-400x400.png" width="120" alt="znk-mcp logo">
 </p>
 
@@ -10,13 +10,13 @@ ZNKernel-II geometry as **three-valued manufacturability verdicts**:
 version and the input file hash, so a result can be re-checked instead of taken
 on faith.
 
-- **Try it with no license: `ZNK_DEMO=1` replays 3 recorded samples** (§2).
+- **Try it with no license: `ZNK_DEMO=1` replays 3 recorded samples** (搂2).
 - Full geometry and adjudication need a ZNKernel-II installation + a customer
-  license (§3); the kernel is proprietary and is not bundled here.
-- Runtime: Node.js >= 18 (validated with Node v24.19.0) · **no dependencies**
-- Transport: newline-delimited JSON-RPC 2.0 on stdin/stdout · **no network socket**
-- Tools: **10** · npm latest: **`znk-mcp@0.1.6`** · repo source: **`0.1.6`**
-- Repo: <https://github.com/haidi-ai/znk-mcp> · npm: <https://www.npmjs.com/package/znk-mcp>
+  license (搂3); the kernel is proprietary and is not bundled here.
+- Runtime: Node.js >= 18 (validated with Node v24.19.0) 路 **no dependencies**
+- Transport: newline-delimited JSON-RPC 2.0 on stdin/stdout 路 **no network socket**
+- Tools: **10** 路 npm latest: **`znk-mcp@0.1.6`** 路 repo source: **`0.1.6`**
+- Repo: <https://github.com/haidi-ai/znk-mcp> 路 npm: <https://www.npmjs.com/package/znk-mcp>
 
 > This is a tool layer, not an official DeepSeek plugin, not a DSH/Cordis
 > plugin, and not an official Anthropic MCP server. It is a single
@@ -25,13 +25,13 @@ on faith.
 
 ---
 
-## 30 秒试用（不需要内核 CLI）
+## 30 绉掕瘯鐢紙涓嶉渶瑕佸唴鏍?CLI锛?
 
-**Demo mode / 演示模式** — no kernel binary and no license. It replays three
+**Demo mode / 婕旂ず妯″紡** 鈥?no kernel binary and no license. It replays three
 recorded, self-built samples (C01 / C05 / C06); it does not compute on your
 geometry, does not load the kernel and does not read a `.lic` file.
 
-Windows PowerShell — copy these two commands:
+Windows PowerShell 鈥?copy these two commands:
 
 ```powershell
 $env:ZNK_DEMO = '1'
@@ -48,7 +48,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol
 
 Look for `"ok": true` and `"mode": "demo"` in the second response. To replay a
 verdict sample: `znk_adjudicate {"sample":"C01"}`. Full geometry needs the
-ZNKernel-II CLI and a customer license — see §3 and §13.
+ZNKernel-II CLI and a customer license 鈥?see 搂3 and 搂13.
 
 ---
 
@@ -56,7 +56,7 @@ ZNKernel-II CLI and a customer license — see §3 and §13.
 
 Requirement: Node.js >= 18. The server itself has **zero** npm dependencies.
 
-### 1.1 Windows / macOS / Linux — get the first `znk_capabilities` call working
+### 1.1 Windows / macOS / Linux 鈥?get the first `znk_capabilities` call working
 
 Two things must be true before the first tool call:
 
@@ -69,7 +69,7 @@ Two things must be true before the first tool call:
 > `ZNK2_CLI`, the first `znk_capabilities` call returns `CLI_NOT_FOUND`.
 > Use the `node` config below, or `cmd /c npx`.
 
-**Step 1 — print the exact config for this machine**
+**Step 1 鈥?print the exact config for this machine**
 
 ```bash
 npm i -g znk-mcp@0.1.6
@@ -86,7 +86,7 @@ node "$(npm root -g)\znk-mcp\scripts\print-mcp-config.cjs"
 The script prints `node`, the absolute `server.cjs`, the CLI it found (if any),
 and a ready-to-paste `mcpServers` JSON.
 
-**Step 2 — paste the printed JSON into the client.** Recommended shape (Windows example):
+**Step 2 鈥?paste the printed JSON into the client.** Recommended shape (Windows example):
 
 ```json
 {
@@ -142,12 +142,12 @@ is still the most deterministic:
 | Linux | `znk2_cli` | `chmod +x`; install `libznkernel2.so` next to it or set `LD_LIBRARY_PATH` | `export ZNK2_CLI=/opt/znk/2.40/znk2_cli` |
 
 `ZNK2_CLI` is resolved in this order: the configured value (absolute, or a bare
-name searched on `PATH`) → `<cwd>/znk2_cli[.exe]` → the package directory →
-`<package>/znk/` → `PATH`. The resolved path and every path tried are included
+name searched on `PATH`) 鈫?`<cwd>/znk2_cli[.exe]` 鈫?the package directory 鈫?
+`<package>/znk/` 鈫?`PATH`. The resolved path and every path tried are included
 in the `CLI_NOT_FOUND` error, together with the platform-specific fix.
 
 ```bash
-# demo mode: no license, no kernel binary — 3 recorded samples
+# demo mode: no license, no kernel binary 鈥?3 recorded samples
 ZNK_DEMO=1 npx -y znk-mcp@0.1.6
 
 # full mode: point at a ZNKernel-II distribution and your license
@@ -160,7 +160,7 @@ requires `znk-mcp >= 0.1.3`** (the release that introduced `ZNK_DEMO=1`).
 
 ---
 
-## 2. Demo mode — `ZNK_DEMO=1` (no license needed)
+## 2. Demo mode 鈥?`ZNK_DEMO=1` (no license needed)
 
 Demo mode serves **three recorded, self-built samples** and nothing else. It
 does not load the kernel, does not read a `.lic` file and does not accept a user
@@ -168,12 +168,12 @@ file. What it shows is the three-valued contract on real recorded output:
 
 | Sample | Part | allow | reject | cannot_judge |
 | --- | --- | ---: | ---: | ---: |
-| `C01` | 120×120×10 mounting flange, 4×Ø10 through holes + Ø30 centre hole | 10 | 0 | 10 |
-| `C05` | 60×40×20 pipe fitting, Ø20 cavity + Ø12 through hole | 7 | 5 | 8 |
-| `C06` | 50×40×30 closed thin-wall box, 0.8 mm walls | 4 | 7 | 9 |
+| `C01` | 120脳120脳10 mounting flange, 4脳脴10 through holes + 脴30 centre hole | 10 | 0 | 10 |
+| `C05` | 60脳40脳20 pipe fitting, 脴20 cavity + 脴12 through hole | 7 | 5 | 8 |
+| `C06` | 50脳40脳30 closed thin-wall box, 0.8 mm walls | 4 | 7 | 9 |
 
 The rows were produced by the official ZNKernel-II 2.29.1 distribution CLI
-(CLI 1.0.0, protocol `znk2-cli/1`, rule versions 1.0–1.3) and are replayed
+(CLI 1.0.0, protocol `znk2-cli/1`, rule versions 1.0鈥?.3) and are replayed
 verbatim. `demo.replay: true` in the response says so explicitly.
 
 Pipe two JSON-RPC lines into the server to see it (bash / macOS / Linux):
@@ -198,9 +198,9 @@ $req | npx -y znk-mcp@0.1.6
 
 Demo-mode surface:
 
-- `znk_capabilities` → the 3 samples and their summaries.
-- `znk_adjudicate {"sample":"C01"|"C05"|"C06"}` → the recorded verdict rows.
-- `znk_adjudicate_rules` → the rule ids present in the recordings.
+- `znk_capabilities` 鈫?the 3 samples and their summaries.
+- `znk_adjudicate {"sample":"C01"|"C05"|"C06"}` 鈫?the recorded verdict rows.
+- `znk_adjudicate_rules` 鈫?the rule ids present in the recordings.
 - Every other tool returns `error.code = "DEMO_MODE"` and does not touch the
   kernel.
 
@@ -210,7 +210,7 @@ internal path or license key is included.
 
 ---
 
-## 3. Full mode — environment variables
+## 3. Full mode 鈥?environment variables
 
 The server never embeds, copies, prints or commits a license. It passes the
 environment it inherited to each `znk2_cli` subprocess.
@@ -223,7 +223,7 @@ environment it inherited to each `znk2_cli` subprocess.
 | `ZNK2_TIMEOUT_MS` | no | Per-tool timeout in ms, clamped to `1..60000`; default `60000`. |
 | `ZNK2_EXPORT_DIR` | no | Default output directory when `znk_export` has no `path`. |
 | `ZNK2_ALLOWED_ROOTS` | no | Path-delimiter-separated allow-list for import/export paths. |
-| `ZNK_DEMO` | no | `1` / `true` enables demo mode (§2); leave unset for full mode. |
+| `ZNK_DEMO` | no | `1` / `true` enables demo mode (搂2); leave unset for full mode. |
 
 Do **not** put license contents in the repository, README, chat, logs or MCP
 configuration checked into git. Point `ZNK2_LICENSE_FILE` at a file outside the
@@ -289,7 +289,7 @@ Tool result shape (MCP `CallToolResult`):
 
 - `content[]`: one `text` block with the pretty-printed JSON envelope.
 - `structuredContent`: the same envelope as an object.
-- `isError`: `true` only when the envelope has `ok:false` — adjudication rows
+- `isError`: `true` only when the envelope has `ok:false` 鈥?adjudication rows
   whose verdict is `cannot_judge` are **not** transport errors.
 
 No resources, prompts, sampling, logging, progress or pagination. `tools/list`
@@ -315,7 +315,7 @@ does not return a `nextCursor`.
 Full descriptions and JSON schemas come from `tools/list`.
 
 **Rule-count note.** `znk_adjudicate`'s `rule` enum lists all **20 rule ids of
-the ZNKernel-II 2.29.1 registry** — the same 20 ids the recorded demo samples
+the ZNKernel-II 2.29.1 registry** 鈥?the same 20 ids the recorded demo samples
 replay; the list was regenerated from `znk2_cli` capabilities in 0.1.4. Older
 kernels expose fewer ids (2.28.1: 10): on those, call `znk_adjudicate_rules`
 first and pass only ids it returns, or omit `rule` to run every rule the kernel
@@ -336,9 +336,9 @@ A whole previous tool result is accepted too: the CLI unwraps
 
 ### Adjudication is three-valued
 
-- `allow` — the rule passed.
-- `reject` — the rule failed.
-- `cannot_judge` — **undecided**. Never mapped to `allow`, never counted as a
+- `allow` 鈥?the rule passed.
+- `reject` 鈥?the rule failed.
+- `cannot_judge` 鈥?**undecided**. Never mapped to `allow`, never counted as a
   pass; `policy.cannot_judge` says
   `"undecided - NOT an allow; never treat as a pass"`.
 
@@ -443,7 +443,7 @@ primitive; `-32601` for an unknown method; `-32602` for an unknown tool.
 
 The rule-count assertions are **not hardcoded**: they read the registry length
 from `znk_capabilities` (`result.adjudicate.rules`) and expect exactly that many
-rows and rule ids — 10 on kernel 2.28.1, 20 on 2.29.1. The pass line is:
+rows and rule ids 鈥?10 on kernel 2.28.1, 20 on 2.29.1. The pass line is:
 
 ```text
 SELFTEST PASS n/n
@@ -526,9 +526,27 @@ znk-mcp/
 
 ---
 
+## 12.1 How releases are published (maintainers)
+
+Releases are published by GitHub Actions through npm **Trusted Publishing** (OIDC).
+There is no `NPM_TOKEN` and no long-lived npm token in this repository or in CI.
+
+1. Bump `version` in `package.json`, commit, push `main`.
+2. Tag and push: `git tag v<version> && git push origin v<version>`.
+3. `.github/workflows/publish.yml` verifies the tag matches `package.json`, runs `npm test`,
+   then `npm publish --provenance --access public` using the GitHub OIDC identity.
+
+The npm side trust relationship is: `type=github`, `file=publish.yml`,
+`repository=haidi-ai/znk-mcp`, `permissions=publish, stage publish`
+(verify with `npm trust list znk-mcp`).
+
+If a run fails with `403 Two-factor authentication is required`, the npm account 2FA state
+changed; re-authorize with `npm login --auth-type=web` and `npm trust github ...`, which
+prints a browser URL to approve.
+
 ## 13. License and publication status
 
-`znk-mcp` (the wrapper layer) is licensed under the **MIT License** — see
+`znk-mcp` (the wrapper layer) is licensed under the **MIT License** 鈥?see
 [`LICENSE`](LICENSE). The MIT grant covers `server.cjs`, `package.json`,
 `README.md`, `demo/`, `examples/` and `test/` only. It does **not** cover the
 ZNKernel-II kernel (`znk2_cli`), the ZNGL licensing / activation / revocation
@@ -546,9 +564,9 @@ Windows `npx` `.cmd` trap, adds `scripts/print-mcp-config.cjs`, and states the
 trial route's GitHub-account requirement plus the email fallback. The tool
 surface is unchanged from `0.1.5`.
 
-**Evaluation build / 评测版.** This is an evaluation build for trial and
-evaluation only: it is **not a quotation or a commercial offer** (非报价) and
-contains **no customer data** (不含客户数据). Real quotes and customer-specific
+**Evaluation build / 璇勬祴鐗?** This is an evaluation build for trial and
+evaluation only: it is **not a quotation or a commercial offer** (闈炴姤浠? and
+contains **no customer data** (涓嶅惈瀹㈡埛鏁版嵁). Real quotes and customer-specific
 trials are handled separately.
 
 - **GitHub route (requires a GitHub account).** Open a **Trial request** issue:
@@ -556,7 +574,7 @@ trials are handled separately.
   The form asks for company, part type, parts per day, contact and trial mode.
   If you are not signed in to GitHub, GitHub shows its login wall first.
 - **No GitHub account? Email is the fallback.** Send the same five fields to
-  **huishanzhao@126.com** with subject `ZNK 评估试用申请`. We reply **within 48
+  **huishanzhao@126.com** with subject `ZNK 璇勪及璇曠敤鐢宠`. We reply **within 48
   hours** (business days, UTC+8). Do not post license keys, customer drawings or
   personal data in either channel.
 

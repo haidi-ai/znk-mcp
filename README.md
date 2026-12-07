@@ -1,4 +1,4 @@
-﻿<p align="center">
+<p align="center">
   <img src="https://raw.githubusercontent.com/haidi-ai/znk-mcp/main/brand/logo-400x400.png" width="120" alt="znk-mcp logo">
 </p>
 
@@ -15,7 +15,7 @@ on faith.
   license (§3); the kernel is proprietary and is not bundled here.
 - Runtime: Node.js >= 18 (validated with Node v24.19.0) · **no dependencies**
 - Transport: newline-delimited JSON-RPC 2.0 on stdin/stdout · **no network socket**
-- Tools: **10** · npm latest: **`znk-mcp@0.1.6`** · repo source: **`0.1.6`**
+- Tools: **10** · npm latest: **`znk-mcp@0.1.11`** · repo source: **`0.1.11`**
 - Repo: <https://github.com/haidi-ai/znk-mcp> · npm: <https://www.npmjs.com/package/znk-mcp>
 
 > This is a tool layer, not an official DeepSeek plugin, not a DSH/Cordis
@@ -36,14 +36,14 @@ Windows PowerShell — copy these two commands:
 ```powershell
 $env:ZNK_DEMO = '1'
 '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"pwsh","version":"0"}}}',
-'{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"znk_capabilities","arguments":{}}}' | npx -y znk-mcp@0.1.6
+'{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"znk_capabilities","arguments":{}}}' | npx -y znk-mcp@0.1.11
 ```
 
 macOS / Linux:
 
 ```bash
 export ZNK_DEMO=1
-printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"sh","version":"0"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"znk_capabilities","arguments":{}}}' | npx -y znk-mcp@0.1.6
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"sh","version":"0"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"znk_capabilities","arguments":{}}}' | npx -y znk-mcp@0.1.11
 ```
 
 Look for `"ok": true` and `"mode": "demo"` in the second response. To replay a
@@ -72,14 +72,14 @@ Two things must be true before the first tool call:
 **Step 1 — print the exact config for this machine**
 
 ```bash
-npm i -g znk-mcp@0.1.6
+npm i -g znk-mcp@0.1.11
 node "$(npm root -g)/znk-mcp/scripts/print-mcp-config.cjs"
 ```
 
 Windows PowerShell:
 
 ```powershell
-npm i -g znk-mcp@0.1.6
+npm i -g znk-mcp@0.1.11
 node "$(npm root -g)\znk-mcp\scripts\print-mcp-config.cjs"
 ```
 
@@ -110,7 +110,7 @@ Windows `npx` fallback (only if you cannot use the `node` form):
   "mcpServers": {
     "znk": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "znk-mcp@0.1.6"],
+      "args": ["/c", "npx", "-y", "znk-mcp@0.1.11"],
       "env": { "ZNK2_CLI": "C:\\ZNK\\2.40\\znk2_cli.exe", "ZNK2_LICENSE_FILE": "C:\\ZNK\\customer.lic" }
     }
   }
@@ -148,13 +148,13 @@ in the `CLI_NOT_FOUND` error, together with the platform-specific fix.
 
 ```bash
 # demo mode: no license, no kernel binary — 3 recorded samples
-ZNK_DEMO=1 npx -y znk-mcp@0.1.6
+ZNK_DEMO=1 npx -y znk-mcp@0.1.11
 
 # full mode: point at a ZNKernel-II distribution and your license
-npx -y znk-mcp@0.1.6
+npx -y znk-mcp@0.1.11
 ```
 
-Use the explicit version (`@0.1.6`) until `0.1.6` is the `latest` tag you are
+Use the explicit version (`@0.1.11`) until `0.1.11` is the `latest` tag you are
 reading. `npx -y znk-mcp` installs the newest published version; **demo mode
 requires `znk-mcp >= 0.1.3`** (the release that introduced `ZNK_DEMO=1`).
 
@@ -182,7 +182,7 @@ Pipe two JSON-RPC lines into the server to see it (bash / macOS / Linux):
 printf '%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"znk_adjudicate","arguments":{"sample":"C05"}}}' \
-  | ZNK_DEMO=1 npx -y znk-mcp@0.1.6
+  | ZNK_DEMO=1 npx -y znk-mcp@0.1.11
 ```
 
 PowerShell:
@@ -193,7 +193,7 @@ $req = @(
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"pwsh","version":"0"}}}'
   '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"znk_adjudicate","arguments":{"sample":"C01"}}}'
 ) -join "`n"
-$req | npx -y znk-mcp@0.1.6
+$req | npx -y znk-mcp@0.1.11
 ```
 
 Demo-mode surface:
@@ -557,7 +557,17 @@ Demo mode is free and needs no license: it replays recorded sample verdicts and
 ships no kernel code. Commercial or production use of the geometry tools
 requires a ZNKernel-II license.
 
-**Release status (2026-11-29):** `znk-mcp@0.1.6` is the T-1160 fix release. It
+**Release status (2026-12-07):** `znk-mcp@0.1.11` is the T-1769 fix release. It
+repairs the README that 0.1.10 shipped corrupted: the file had been
+round-tripped through a lossy CP936 (GBK) decoder, so Chinese text rendered as
+mojibake (the heading `## 30 秒试用` rendered as CP936 garbage) for every npm reader. The file was
+still valid UTF-8, so an encoding check alone did not catch it — the damage was
+at the content layer. The repo source and the 0.1.10 tarball shared the same
+broken README (SHA256 `bf037a8e…`); this release repairs 13 segments (37+/37-,
+all pure-ASCII lines byte-identical) and re-pins the documented examples to
+`@0.1.11`. The tool surface is unchanged from `0.1.10`.
+
+**Release status (2026-11-29):** `znk-mcp@0.1.6` was the T-1160 fix release. It
 makes the first `znk_capabilities` call actionable when the ZNK2 CLI is missing
 (absolute-path resolution + per-platform fix in the error), documents the
 Windows `npx` `.cmd` trap, adds `scripts/print-mcp-config.cjs`, and states the

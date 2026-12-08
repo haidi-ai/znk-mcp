@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "title": {
+    "en": "ZNKernel-II",
+    "zh": "ZNKernel-II 几何内核"
+  },
+  "description": {
+    "en": "DeepSeek Harness bundles for the ZNKernel-II geometry kernel: the MCP geometry-adjudication bridge, with CAD modeling tools published through a separate channel.",
+    "zh": "ZNKernel-II 几何内核的 DeepSeek Harness 插件：MCP 几何判定桥，几何建模工具经独立渠道发布。"
+  },
+  "plugins": [
+    {
+      "name": "znk-mcp-bundle",
+      "title": {
+        "en": "ZNKernel-II geometry adjudication (MCP)",
+        "zh": "ZNKernel-II 几何判定（MCP）"
+      },
+      "description": {
+        "en": "Connects the znk-mcp MCP server so the agent can build, measure, export and adjudicate CAD geometry through 10 tools exposed as mcp__znk__*. Adjudication is three-valued: allow, reject, or cannot_judge, where cannot_judge means UNDECIDED and is never reported as allow. Runs in license-free demo mode by default, replaying 3 recorded samples for the adjudication tools while geometry-producing tools return a demo notice; removing ZNK_DEMO and setting ZNK2_CLI and ZNK2_LICENSE_FILE enables the full engine. Requires Node.js 18 or newer at C:\\Program Files\\nodejs\\node.exe; edit the bundle row if yours lives elsewhere.",
+        "zh": "接入 znk-mcp 这个 MCP 服务器，让 Agent 通过 10 个以 mcp__znk__* 命名的工具建模、测量、导出并判定 CAD 几何。判定为三值：allow / reject / cannot_judge，其中 cannot_judge 表示未判定，绝不当作 allow 上报。默认以无需许可证的演示模式运行，判定类工具回放 3 个录制样本，几何类工具返回演示提示；去掉 ZNK_DEMO 并设置 ZNK2_CLI、ZNK2_LICENSE_FILE 即启用完整内核。需要 Node.js 18+ 位于 C:\\Program Files\\nodejs\\node.exe；路径不同请修改该插件配置行。"
+      },
+      "icon": "icons/znk-mcp.svg",
+      "author": "haidi-ai",
+      "homepage": "https://github.com/haidi-ai/znk-mcp#readme",
+      "repository": {
+        "url": "https://github.com/haidi-ai/znk-mcp",
+        "directory": "plugins/znk-mcp-bundle"
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1796694257,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/haidi-ai/znk-mcp",
+            "commit": "4155a32a0b0e0f23f554608d2e38706663856ec4",
+            "path": "plugins/znk-mcp-bundle"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5 <0.3.0"
+          }
+        }
+      ]
+    }
+  ]
+}

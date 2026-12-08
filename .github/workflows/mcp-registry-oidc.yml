@@ -35,13 +35,43 @@ jobs:
           node-version: "lts/*"
 
       - name: Preflight - npm package exists and carries mcpName
+        # T-1858: this step used to fail with "npm version not found" because the
+        # registry run (push: main) and the npm publish run (push: tag v*) are
+        # INDEPENDENT workflows. GitHub starts both at the same second, so this
+        # preflight ran ~10-20s BEFORE `npm publish` had finished and the
+        # version in server.json did not exist in the npm registry yet.
+        # Fix: wait (bounded) for the version to appear instead of failing once.
+        #
+        # NOTE (verified 2026-12-08): `npm view <pkg>@<missing> --json` prints the
+        # E404 JSON to STDOUT and exits 1. So we must gate on the EXIT CODE, not
+        # on "is the output non-empty" -- otherwise the error JSON is mistaken
+        # for an mcpName and the loop breaks immediately with a bogus value.
         run: |
-          set -euo pipefail
+          set -uo pipefail
           ver=$(node -p "require('./server.json').version")
           echo "server.json version: $ver"
-          mcpname=$(npm view "znk-mcp@$ver" mcpName --json | tr -d '"')
-          echo "npm mcpName: $mcpname"
-          test "$mcpname" = "io.github.haidi-ai/znk-mcp"
+          expected="io.github.haidi-ai/znk-mcp"
+          deadline=$(( $(date +%s) + 600 ))   # wait up to 10 minutes
+          attempt=0
+          while :; do
+            attempt=$((attempt + 1))
+            if raw=$(npm view "znk-mcp@$ver" mcpName --json 2>/dev/null); then
+              mcpname=$(printf '%s' "$raw" | tr -d '"')
+              echo "attempt $attempt: found znk-mcp@$ver in npm, mcpName: $mcpname"
+              break
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::znk-mcp@$ver never appeared on npm within 10 minutes ($attempt attempts)"
+              exit 1
+            fi
+            echo "attempt $attempt: znk-mcp@$ver not in npm yet (publish still running), retrying in 15s..."
+            sleep 15
+          done
+          if [ "$mcpname" != "$expected" ]; then
+            echo "::error::npm mcpName '$mcpname' != expected '$expected' for znk-mcp@$ver"
+            exit 1
+          fi
+          echo "PREFLIGHT PASS: znk-mcp@$ver carries mcpName=$expected"
 
       - name: Download mcp-publisher (pinned + SHA256 checked)
         run: |

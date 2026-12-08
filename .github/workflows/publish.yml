@@ -104,7 +104,27 @@ jobs:
 
       - name: Publish to npm with provenance
         # No NODE_AUTH_TOKEN on purpose: npm uses the GitHub OIDC token.
-        run: npm publish --provenance --access public
+        # T-1858: re-running this workflow for a version that is ALREADY on npm
+        # fails with E403 "cannot publish over previously published version".
+        # That is not a real regression, so detect it and treat it as success
+        # (idempotent re-run after the timeline/publish race).
+        shell: bash
+        run: |
+          set +e
+          npm publish --provenance --access public 2>&1 | tee /tmp/pub.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -eq 0 ]; then
+            echo "published OK"
+            exit 0
+          fi
+          PKG=$(node -p "require('./package.json').name")
+          VER=$(node -p "require('./package.json').version")
+          if grep -qiE "cannot publish over|previously published|EPUBLISHCONFLICT" /tmp/pub.log; then
+            echo "::notice::$PKG@$VER is already published on npm; treating this re-run as success"
+            exit 0
+          fi
+          echo "::error::npm publish failed (rc=$rc)"
+          exit "$rc"
 
       - name: Summary
         run: |

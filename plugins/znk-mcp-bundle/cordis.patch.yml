@@ -1,0 +1,37 @@
+# DSH bundle layer for znk-mcp.
+# Inserts the shipped @deepseek-ai/dsh-mcp-client with a stdio transport that
+# launches the znk-mcp MCP server vendored in this bundle's node_modules.
+# Boxed packages resolve from the DSH installation, so this bundle declares no
+# dependency on the client.
+#
+# Why not `command: npx`: on hosts where DSH was launched without the Node.js
+# directory on PATH, spawning npx fails and the MCP client reports
+# "initial connection or tool synchronization failed / Connection closed" even
+# though Node is installed. This row pins the Node.js interpreter instead.
+#
+# Why `-e require(...)` rather than a file path: the server is reached through
+# this package's own name, resolved from the profile directory, so the row
+# carries no absolute install path and the bundle stays relocatable. launch.cjs
+# resolves the vendored server from this package and needs no PATH entry and no
+# registry lookup at startup.
+#
+# Overriding: a user patch (profile cordis.patch.yml) that targets `id: znk-mcp`
+# REPLACES this whole `config` block — restate every key you still need.
+- insert:
+    - id: znk-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: znk
+        transport: stdio
+        command: 'C:\Program Files\nodejs\node.exe'
+        args:
+          - '-e'
+          - "require('znk-mcp-bundle/launch.cjs')"
+        cwd: 'C:\Users\Admin\.dsh\profiles\desktop'
+        env:
+          # License-free path: replays 3 recorded samples. Delete this key and
+          # set ZNK2_CLI + ZNK2_LICENSE_FILE for the full 10-tool surface.
+          ZNK_DEMO: '1'
+        toolCallTimeoutMs: 180000
+        startupTimeoutMs: 120000
+        failOnStartupError: true

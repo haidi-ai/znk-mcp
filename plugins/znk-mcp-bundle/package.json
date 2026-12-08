@@ -1,0 +1,48 @@
+{
+  "name": "znk-mcp-bundle",
+  "version": "0.1.0",
+  "description": "DSH bundle that connects the znk-mcp MCP server (ZNKernel-II geometry adjudication) to DeepSeek Harness as mcp__znk__* tools",
+  "type": "commonjs",
+  "main": "launch.cjs",
+  "exports": {
+    "./launch.cjs": "./launch.cjs",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "launch.cjs",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "dependencies": {
+    "znk-mcp": "0.1.11"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0",
+    "node": ">=18"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-bundle",
+    "mcp",
+    "znk",
+    "geometry",
+    "cad",
+    "adjudication"
+  ],
+  "license": "MIT",
+  "author": "haidi-ai",
+  "homepage": "https://github.com/haidi-ai/znk-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/haidi-ai/znk-mcp"
+  }
+}

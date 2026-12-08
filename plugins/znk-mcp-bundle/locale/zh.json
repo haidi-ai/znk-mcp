@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "ZNKernel-II 几何判定",
+    "description": "接入 znk-mcp 这个 MCP 服务器，让 Agent 通过 10 个工具（以 mcp__znk__* 命名）建模、测量、导出并判定 CAD 几何：znk_create、znk_boolean、znk_describe、znk_topology、znk_import、znk_export、znk_sketch_solve、znk_capabilities、znk_adjudicate、znk_adjudicate_rules。判定是三值的：allow、reject、cannot_judge；其中 cannot_judge 表示「未判定」，绝不当作 allow 使用。在「插件」页启用本 bundle 并等服务器完成 stdio 握手后，这些工具即可使用。本 bundle 为纯配置型，默认以无需许可证的演示模式（ZNK_DEMO=1）运行 znk-mcp：znk_adjudicate、znk_adjudicate_rules、znk_capabilities 回放 3 个录制样本，其余工具返回演示提示；要使用完整几何内核，请在你自己的补丁中覆盖本 bundle 的行，去掉 ZNK_DEMO 并把 ZNK2_CLI 与 ZNK2_LICENSE_FILE 指向内核 CLI 与许可证路径。工具通过 npx 启动，首次运行需要 Node.js 运行时与 npm 仓库网络访问；单次工具调用超时 180 秒，启动超时 120 秒。除本地 MCP 进程外不向任何地方发送数据。关闭本 bundle 会注销全部 mcp__znk__* 工具并结束服务器进程。"
+  }
+}

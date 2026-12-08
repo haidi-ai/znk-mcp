@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "ZNKernel-II geometry adjudication",
+    "description": "Registers the znk-mcp MCP server, so the agent can build, measure, export and adjudicate CAD geometry through 10 tools exposed as mcp__znk__* — znk_create, znk_boolean, znk_describe, znk_topology, znk_import, znk_export, znk_sketch_solve, znk_capabilities, znk_adjudicate and znk_adjudicate_rules. Adjudication is three-valued: allow, reject, or cannot_judge, where cannot_judge means UNDECIDED and is never reported as allow. Tools are available after enabling the bundle in Plugins, once the server finishes its stdio handshake. This configuration-only bundle runs znk-mcp in license-free demo mode (ZNK_DEMO=1), which replays 3 recorded samples for znk_adjudicate, znk_adjudicate_rules and znk_capabilities while the remaining tools return a demo notice; for the full geometry engine, override the bundle row in your own patch to remove ZNK_DEMO and set ZNK2_CLI and ZNK2_LICENSE_FILE to the kernel CLI and license paths. The tools run npx, so a Node.js runtime and network access to the npm registry are required on first launch; tool calls time out after 180 seconds and startup after 120 seconds. Nothing is sent anywhere except the local MCP process. Turning the bundle off unregisters every mcp__znk__* tool and terminates the server process."
+  }
+}

@@ -7,14 +7,20 @@ name: Publish to MCP Registry
 # publish permission on io.github.<owner>/*.
 #
 # Trigger: push to main that touches server.json (first run = this commit;
-# later runs = version bumps or re-pushes of server.json). Deliberately no
-# workflow_dispatch, so no API token is needed to start a run.
+# later runs = version bumps or re-pushes of server.json).
+#
+# T-1858: workflow_dispatch added. Without it the only way to re-publish was
+# to touch server.json, so a registry entry that silently fell behind npm
+# (it was stuck on 0.1.5 while npm was on 0.1.11) could not be repaired
+# without a content change. Dispatch needs no secret: the run mints its own
+# OIDC token exactly like the push trigger.
 
 on:
   push:
     branches: [main]
     paths:
       - server.json
+  workflow_dispatch:
 
 permissions:
   contents: read

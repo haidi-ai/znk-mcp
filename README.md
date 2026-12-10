@@ -25,6 +25,18 @@ on faith.
 
 ---
 
+## Live demos (in browser, no install)
+
+- **DFM verdict playground — three-valued, replayable:** <https://jcn4a6p49b9q.doubao.link/app/app_17kr32g83sr>
+- **Product overview / landing page:** <https://jcn4a6p49b9q.doubaoapps.com/app/app_17kqt2gyf0e>
+
+> The hosted pages run in the browser and are the fastest way to see the
+> `allow` / `reject` / `cannot_judge` surface before installing anything.
+> They do not replace the stdio server; full geometry still needs the kernel
+> and a license (§3).
+
+---
+
 ## 30 秒试用（不需要内核 CLI）
 
 **Demo mode / 演示模式** — no kernel binary and no license. It replays three

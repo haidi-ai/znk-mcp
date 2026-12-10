@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /*
  * znk-adjudicate — ZNK 判定 API 一行上手
- *   npx -y znk-adjudicate                 # 免密 demo，判定官方样例 C01-flange.step
- *   npx -y znk-adjudicate my-part.step    # 自家文件（需账号：ZNK_USER/ZNK_PASS）
+ *   npx -y --package=znk-mcp@0.1.12 znk-adjudicate                 # 免密 demo，判定官方样例 C01-flange.step
+ *   npx -y --package=znk-mcp@0.1.12 znk-adjudicate my-part.step    # 自家文件（需账号：ZNK_USER/ZNK_PASS）
  *
  * 零第三方依赖：只用 Node 内置 https/http/fs（Node >= 18）。
  * 免密 demo 只读、只跑样例、每 IP 限流；自家文件必须带账号。
+ *
+ * 包名 znk-adjudicate 尚未单独发布到 npm，现阶段经已发布的 znk-mcp 包提供同名命令。
  *
  * ES module 版（package.json 为 "type": "module"）：node: 内置模块一律用 import。
  */
@@ -15,9 +17,11 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import os from "os";
+import cp from "child_process";
 import { fileURLToPath } from "url";
 
 const BASE = (process.env.ZNK_BASE || "https://47.117.38.142").replace(/\/+$/, "");
+const MCP_PIN = "0.1.12";
 const DEMO = "/api/v1/demo";
 const INSECURE = process.env.ZNK_INSECURE === "1";
 const T0 = Date.now();
@@ -236,6 +240,169 @@ function selfcheck(ev) {
   return ok;
 }
 
+const CMD = "npx -y --package=znk-mcp@" + MCP_PIN + " znk-adjudicate";
+
+// ---------------- 本地内核（--local）----------------
+// 不联网、不调我方服务器：直接调用本机 znk2_cli，用同一套规则注册表出同样 20 条三态判定。
+const CLI_NAME = process.platform === "win32" ? "znk2_cli.exe" : "znk2_cli";
+const LOCAL_INSTALL_HINT = `
+找不到本机内核 znk2_cli，无法本地判定。按下面任一方式提供：
+  ① 设环境变量：  set ZNK2_CLI=<路径>\\${CLI_NAME}      （bash: export ZNK2_CLI=...）
+  ② 放当前目录：  把 ${CLI_NAME} 放在当前工作目录
+  ③ 加进 PATH：   把 ${CLI_NAME} 所在目录加进 PATH
+  ④ 设置内核根：  set ZNK2_HOME=<内核目录>（会在其 dist*/ 下找）
+也可以不带 --local 直接走远端（需联网）：${CMD}`;
+
+function isExecutable(p) {
+  try { fs.accessSync(p, fs.constants.X_OK); return fs.statSync(p).isFile(); } catch { return false; }
+}
+
+/** 按 ZNK2_CLI → 当前目录 → PATH → ZNK2_HOME/dist* → 常见安装位置 的顺序定位内核。 */
+function locateKernel() {
+  const tried = [];
+  const note = (p, why) => { if (p) tried.push(p + "  (" + why + ")"); return p; };
+  const ok = (p) => p && isExecutable(p);
+
+  // ① ZNK2_CLI：显式指定优先级最高。指了却不可用 = 硬错，不许偷偷换别的版本。
+  if (process.env.ZNK2_CLI) {
+    const p = process.env.ZNK2_CLI;
+    if (ok(p)) return { path: p, how: "ZNK2_CLI 环境变量", tried };
+    return {
+      path: null, how: null, tried: note(p, "ZNK2_CLI 指向但不可执行"),
+      fatal: `ZNK2_CLI 指向的内核不存在或不可执行：${p}\n` +
+        `请改成一个真实存在的 ${CLI_NAME}，或清空 ZNK2_CLI 让程序自行检索。`,
+    };
+  }
+
+  const cwdHit = path.resolve(process.cwd(), CLI_NAME);
+  if (ok(cwdHit)) return { path: cwdHit, how: "当前目录", tried };
+
+  for (const dir of (process.env.PATH || "").split(path.delimiter)) {
+    if (!dir) continue;
+    const c = path.join(dir, CLI_NAME);
+    if (ok(c)) return { path: c, how: "PATH", tried };
+  }
+
+  if (process.env.ZNK2_HOME) {
+    let subs = [];
+    try { subs = fs.readdirSync(process.env.ZNK2_HOME); } catch { /* 目录不存在 */ }
+    // 只看 dist-<版本>，跳过已退役/坏掉的 dist-*；新的优先。
+    const ver = (s) => {
+      const m = /^dist-(\d+(?:\.\d+)*)$/.exec(s);
+      return m ? m[1].split(".").map(Number) : null;
+    };
+    const cands = subs.map((s) => ({ s, v: ver(s) })).filter((x) => x.v)
+      .sort((a, b) => {
+        for (let i = 0; i < Math.max(a.v.length, b.v.length); i++) {
+          const d = (b.v[i] || 0) - (a.v[i] || 0);
+          if (d) return d;
+        }
+        return 0;
+      });
+    for (const { s } of cands) {
+      const p = path.join(process.env.ZNK2_HOME, s, CLI_NAME);
+      if (ok(p)) return { path: p, how: "ZNK2_HOME/" + s, tried };
+      note(p, "ZNK2_HOME 下不存在");
+    }
+    for (const s of subs.filter((x) => x.startsWith("dist"))) {
+      if (!ver(s)) note(path.join(process.env.ZNK2_HOME, s, CLI_NAME), "非 dist-<版本>，跳过");
+    }
+  }
+  return { path: null, how: null, tried };
+}
+
+/** 同步跑子进程（内核要继承 ZNK2_LICENSE_FILE 等环境变量）。 */
+function runKernel(cli, args, timeoutMs) {
+  let r;
+  try {
+    r = cp.spawnSync(cli, args, { encoding: "buffer", timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+  } catch (e) {
+    return { ok: false, kind: "spawn", error: e.message };
+  }
+  if (r.error) return { ok: false, kind: r.error.code === "ETIMEDOUT" ? "timeout" : "spawn", error: r.error.message };
+  const raw = r.stdout && r.stdout.length ? r.stdout : Buffer.from("");
+  let json = null;
+  try { json = JSON.parse(raw.toString("utf8")); } catch { /* 非 JSON */ }
+  return { ok: true, status: r.status, json, raw, stderr: r.stderr ? r.stderr.toString("utf8") : "" };
+}
+
+/** 把内核 JSON 归一成 CLI 打印用的统一形状。 */
+function normalizeLocal(k) {
+  const res = k.result || {};
+  const vs = res.results || [];
+  return {
+    rules_count: res.count !== undefined ? res.count : vs.length,
+    summary: res.verdict_summary || {},
+    verdicts: vs.map((v) => ({
+      rule_id: v.id,
+      verdict: v.verdict,
+      applicability: v.applicability,
+      rule_version: v.rule_version,
+      message: v.message,
+    })),
+    judgeability: res.judgeability || null,
+    wall_budget: res.wall_budget || null,
+  };
+}
+
+async function mainLocal(cliInfo, file) {
+  const t0 = Date.now();
+  say("== 1/5 本地内核（不联网）==");
+  const ver = runKernel(cliInfo.path, ["--version"], 20000);
+  let kv = "未知";
+  if (ver.ok && ver.json && ver.json.result) kv = ver.json.result.kernel_version;
+  say(`  ${cliInfo.path}`);
+  say(`  内核版本=${kv}  定位方式=${cliInfo.how}`);
+
+  say("\n== 2/5 读取输入 ==");
+  if (!fs.existsSync(file)) fail("文件不存在: " + file, 6);
+  const bytes = fs.statSync(file).size;
+  const sha = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  say(`  ${file}  ${bytes} B  sha256=${sha}`);
+
+  say("\n== 3/5 本地判定 ==");
+  const r = runKernel(cliInfo.path, ["adjudicate", "--file", file, "--no-cache"], 180000);
+  if (!r.ok) {
+    if (r.kind === "timeout") fail(`本地内核超时（180 秒）：${cliInfo.path}`, 5);
+    fail(`无法启动本地内核 ${cliInfo.path}：${r.error}`, 2);
+  }
+  const k = r.json;
+  if (!k) fail(`本地内核返回非 JSON（exit ${r.status}）。stderr: ${(r.stderr || "").slice(0, 400)}`, 5);
+  if (!k.ok) {
+    const e = k.error || {};
+    return fail(`本地内核判定失败 [${e.code}] ${e.message || ""}`, 5);
+  }
+  const n = normalizeLocal(k);
+  say(`  用时 ${((Date.now() - t0) / 1000).toFixed(2)}s`);
+
+  say("\n== 4/5 判定结果 ==");
+  const sum = n.summary;
+  say("  汇总: " + ["allow", "reject", "cannot_judge", "excluded"]
+    .filter((x) => x in sum).map((x) => `${x}=${sum[x]}`).join("  "));
+  say("  规则数: " + n.rules_count);
+  const tr = { allow: "ALLOW", reject: "REJECT", cannot_judge: "CANNOT_JUDGE", not_applicable: "N/A" };
+  for (const x of n.verdicts) {
+    say("    " + String(x.rule_id).padEnd(45) + " " + String(tr[x.verdict] || x.verdict).padEnd(13) + " " + x.applicability);
+  }
+  if (n.judgeability) {
+    const j = n.judgeability;
+    say(`  可判定性: judged=${j.judged}  cannot_judge=${j.cannot_judge}  not_applicable=${j.not_applicable}  excluded=${j.excluded}`);
+  }
+
+  say("\n== 5/5 证据 ==");
+  const outdir = process.env.ZNK_OUT || path.join(os.tmpdir(), "znk-local-" + sha.slice(0, 12));
+  fs.mkdirSync(outdir, { recursive: true });
+  const vPath = path.join(outdir, "verdicts.json");
+  const kJ = path.join(outdir, "kernel.json");
+  fs.writeFileSync(vPath, JSON.stringify(n, null, 2), "utf8");
+  fs.writeFileSync(kJ, r.raw);
+  say(`  ${vPath}  ${fs.statSync(vPath).size} B`);
+  say(`  ${kJ}  ${fs.statSync(kJ).size} B  sha256=${crypto.createHash("sha256").update(r.raw).digest("hex")}`);
+  say("  （本地模式：内核原始 JSON 即证据，可离线复算；不含远端证据包的 core_digest）");
+  say(`\n== 完成，总用时 ${((Date.now() - t0) / 1000).toFixed(2)} 秒 ==`);
+  return 0;
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------- 主流程 ----------------
@@ -243,16 +410,72 @@ async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes("-h") || argv.includes("--help")) {
     say(`用法:
-  npx -y znk-adjudicate                    免密 demo（官方样例 C01-flange.step）
-  npx -y znk-adjudicate my-part.step       自家文件（set ZNK_USER=xxx ZNK_PASS=yyy）
-  npx -y znk-adjudicate drawing.dxf        DXF 自动走 2D 8 条规则
+  ${CMD}                    免密 demo（官方样例 C01-flange.step）
+  ${CMD} my-part.step       自家文件（set ZNK_USER=xxx ZNK_PASS=yyy）
+  ${CMD} drawing.dxf        DXF 自动走 2D 8 条规则
 
-凭据（只有自家文件需要）：邮件 huishanzhao@126.com 申请，1 个工作日回账号。
-环境变量：ZNK_BASE ZNK_USER ZNK_PASS ZNK_AUTH ZNK_PARAMS ZNK_INSECURE=1 ZNK_OUT`);
+本地模式（不联网、不调我方服务器，需要本机 znk2_cli）：
+  ${CMD} my-part.step --local     强制本地内核
+  ${CMD} my-part.step --remote    强制远端
+  （默认：检测到本机 znk2_cli 就走本地，否则走远端）
+
+内核定位顺序：ZNK2_CLI 环境变量 → 当前目录 → PATH → ZNK2_HOME/dist* → 常见安装位置
+凭据（只有远端查自家文件需要）：邮件 huishanzhao@126.com 申请，1 个工作日回账号。
+环境变量：ZNK_BASE ZNK2_CLI ZNK2_HOME ZNK_USER ZNK_PASS ZNK_AUTH ZNK_PARAMS ZNK_INSECURE=1 ZNK_OUT`);
     return 0;
   }
-  const file = argv.find((a) => !a.startsWith("-"));
+  // 已知开关/参数名单，避免把 --xxx 的参数值当成输入文件
+  const BOOL_FLAGS = new Set(["--help", "-h", "--local", "--remote", "--insecure"]);
+  const VALUE_FLAGS = new Set(["--out", "--params", "--base"]);
+  let file = null;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (BOOL_FLAGS.has(a)) continue;
+    if (VALUE_FLAGS.has(a)) { i++; continue; }   // 跳过它后面的值
+    if (a.startsWith("-")) continue;
+    file = a;
+    break;
+  }
   const insecure = argv.includes("--insecure") || INSECURE;
+  const wantLocal = argv.includes("--local");
+  const wantRemote = argv.includes("--remote");
+  if (wantLocal && wantRemote) fail("--local 和 --remote 不能同时用", 6);
+
+  // 默认：有本机内核就走本地（快、离线）；显式 --remote 强制走服务器。
+  let localMode = false;
+  let cliInfo = null;
+  if (!wantRemote) {
+    cliInfo = locateKernel();
+    if (wantLocal) {
+      if (!cliInfo.path) {
+        fail(cliInfo.fatal || (LOCAL_INSTALL_HINT +
+          (cliInfo.tried && cliInfo.tried.length ? "\n\n已尝试：\n  " + cliInfo.tried.join("\n  ") : "")), 2);
+      }
+      localMode = true;
+    } else if (cliInfo.fatal) {
+      fail(cliInfo.fatal, 2);
+    } else if (cliInfo.path && file) {
+      // 只有给了输入文件才自动本地；"只跑官方样例"必须走远端取样例。
+      localMode = true;
+      say(`[提示] 检测到本机内核（${cliInfo.how}），优先本地离线判定；要强制走远端请加 --remote`);
+    }
+  }
+  if (localMode) {
+    if (!file) {
+      fail(`本地模式需要指定输入文件。本地判定不接受"只跑官方样例"（该样例需从远端取）：
+  ${CMD} my-part.step --local
+要去远端跑官方样例：${CMD}`, 6);
+    }
+    return await mainLocal(cliInfo, file);
+  }
+  if (wantLocal && !localMode) fail(LOCAL_INSTALL_HINT, 2);
+  if (localMode) {
+    if (!file) {
+      fail(`--local 需要指定输入文件（本地模式不接受"只跑官方样例"，该样例需从远端取）：
+  ${CMD} my-part.step --local`, 6);
+    }
+    return await mainLocal(cliInfo, file);
+  }
 
   // 1/5
   const h = await httpJson("GET", DEMO + "/health", { insecure });
@@ -274,8 +497,8 @@ async function main() {
     if (!auth) fail(`查自家文件需要账号：
   ① 申请：邮件 huishanzhao@126.com（标题「申请 ZNK 判定 API 账号」），1 个工作日回账号
   ② set ZNK_USER=账号 & set ZNK_PASS=密码
-  ③ 重跑：npx -y znk-adjudicate ${file}
-免密只能用官方样例：npx -y znk-adjudicate`, 6);
+  ③ 重跑：${CMD} ${file}
+免密只能用官方样例：${CMD}`, 6);
     say(`\n== 2/5 上传 ${path.basename(file)} -> ${ep} ==`);
     const payload = fs.readFileSync(file);
     const extra = {};
@@ -347,7 +570,7 @@ async function main() {
   try { ok = selfcheck(parsePy(ev.raw.toString("utf8"))); }
   catch (e) { say("    复算异常：" + e.message); }
   say(`\n== 完成，总用时 ${((Date.now() - T0) / 1000).toFixed(1)} 秒 ==`);
-  if (!file) say("  下一步：查你自己的文件 -> npx -y znk-adjudicate my-part.step（需先拿账号）");
+  if (!file) say(`  下一步：查你自己的文件 -> ${CMD} my-part.step（需先拿账号）`);
   return ok ? 0 : 0;
 }
 
